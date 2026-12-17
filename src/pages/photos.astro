@@ -1,0 +1,749 @@
+---
+import { getImage, Image } from 'astro:assets';
+import { PHOTOS } from '../data/photos';
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+const photosWithAssets = await Promise.all(
+	PHOTOS.map(async (photo) => {
+		const fullImage = await getImage({
+			src: photo.src,
+			width: Math.min(photo.src.width, 2400),
+			format: 'webp',
+			quality: 88,
+		});
+		return {
+			...photo,
+			thumbWidth: Math.min(photo.src.width, 760),
+			fullSrc: fullImage.src,
+			ratio: formatAspectRatio(photo.src.width, photo.src.height),
+		};
+	})
+);
+
+const monthCounts = new Map<string, number>();
+for (const photo of PHOTOS) {
+	monthCounts.set(photo.date, (monthCounts.get(photo.date) ?? 0) + 1);
+}
+const sortedMonths = [...monthCounts.entries()].sort((a, b) => b[0].localeCompare(a[0]));
+const minDate = sortedMonths.length ? sortedMonths[sortedMonths.length - 1][0] : '';
+const maxDate = sortedMonths.length ? sortedMonths[0][0] : '';
+
+function formatAspectRatio(width: number, height: number): string {
+	if (!width || !height) return '';
+	const ratio = width / height;
+	const presets: Array<[string, number]> = [
+		['1:1', 1],
+		['4:3', 4 / 3],
+		['3:4', 3 / 4],
+		['3:2', 3 / 2],
+		['2:3', 2 / 3],
+		['16:9', 16 / 9],
+		['9:16', 9 / 16],
+	];
+	for (const [label, target] of presets) {
+		if (Math.abs(ratio - target) / target <= 0.03) return label;
+	}
+	const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+	const divisor = gcd(width, height);
+	return `${Math.round(width / divisor)}:${Math.round(height / divisor)}`;
+}
+---
+
+<BaseLayout
+	title="相册"
+	description="写代码之外顺手拍的一些照片，大多是在路上或者散步时遇见的。"
+	crumb="/photos"
+	activeNav="photos"
+	footerNote="写代码之外顺手留下的画面，支持画册与胶片两种浏览方式。"
+>
+	<div class="container photos-wrap">
+		<div class="photos-top">
+			<h1 class="page-title serif">相册</h1>
+			<span class="page-stats mono">
+				{String(PHOTOS.length).padStart(2, '0')} 帧 · {minDate} — {maxDate}
+			</span>
+			<p class="page-subtitle">写代码之外顺手拍的一些照片，大多是在路上或者散步时遇见的。</p>
+
+			<div class="month-pills" role="group" aria-label="按月份筛选">
+				<button type="button" class="pill is-active" data-month-filter="all">
+					<span>全部</span>
+					<span class="pill-count">{PHOTOS.length}</span>
+				</button>
+				{
+					sortedMonths.map(([month, count]) => (
+						<button type="button" class="pill" data-month-filter={month}>
+							<span class="mono">{month}</span>
+							<span class="pill-count">{count}</span>
+						</button>
+					))
+				}
+			</div>
+
+			<div class="view-switch" role="group" aria-label="切换浏览视图">
+				<button type="button" class="view-btn is-active" data-view-mode="gallery">画册</button>
+				<button type="button" class="view-btn" data-view-mode="film">胶片</button>
+			</div>
+		</div>
+
+		<div class="photo-grid" id="photo-grid" data-view="gallery">
+			{
+				photosWithAssets.map((photo, idx) => {
+					const numStr = String(idx + 1).padStart(2, '0');
+					return (
+						<figure
+							class="photo-card"
+							id={photo.id}
+							data-month={photo.date}
+							data-photo-idx={String(idx)}
+							data-caption={photo.caption}
+							data-date={photo.date}
+							data-location={photo.location}
+							data-width={String(photo.src.width)}
+							data-height={String(photo.src.height)}
+							data-ratio={photo.ratio}
+							data-full-src={photo.fullSrc}
+						>
+							<button type="button" class="photo-btn" aria-label={`查看大图：${photo.caption}`}>
+								<Image
+									src={photo.src}
+									alt={photo.caption}
+									width={photo.thumbWidth}
+									class="photo-img"
+								/>
+								<span class="gallery-caption">
+									<span class="gallery-caption-meta mono">
+										{numStr} · {photo.date}
+									</span>
+									<span class="gallery-caption-title">{photo.caption}</span>
+								</span>
+							</button>
+							<figcaption class="film-meta">
+								<div class="film-meta-top mono">
+									<span class="film-num">#{numStr}</span>
+									<span class="film-specs">
+										{photo.date} · {photo.ratio}
+									</span>
+								</div>
+								<div class="film-caption">{photo.caption}</div>
+							</figcaption>
+						</figure>
+					);
+				})
+			}
+		</div>
+	</div>
+
+	<div
+		class="lightbox"
+		id="photo-lightbox"
+		aria-hidden="true"
+		role="dialog"
+		aria-modal="true"
+		aria-label="照片预览"
+	>
+		<button type="button" class="lb-close" id="lb-close" aria-label="关闭预览">&times;</button>
+		<button type="button" class="lb-nav lb-prev" id="lb-prev" aria-label="上一张">&#8249;</button>
+		<div class="lb-stage">
+			<img id="lb-img" src="" alt="" />
+		</div>
+		<div class="lb-caption-bar">
+			<span id="lb-caption"></span>
+			<span id="lb-meta" class="mono"></span>
+		</div>
+		<button type="button" class="lb-nav lb-next" id="lb-next" aria-label="下一张">&#8250;</button>
+	</div>
+</BaseLayout>
+
+<script>
+	let photosAbort: AbortController | null = null;
+
+	function initPhotosPage() {
+		photosAbort?.abort();
+		const grid = document.getElementById('photo-grid');
+		if (!grid) return;
+
+		const controller = new AbortController();
+		photosAbort = controller;
+		const { signal } = controller;
+
+		const monthButtons = document.querySelectorAll<HTMLElement>('[data-month-filter]');
+		const viewButtons = document.querySelectorAll<HTMLElement>('[data-view-mode]');
+		const cards = Array.from(document.querySelectorAll<HTMLElement>('.photo-card'));
+
+		function animateGrid() {
+			if (!grid) return;
+			grid.classList.remove('soft-enter');
+			void grid.offsetWidth;
+			grid.classList.add('soft-enter');
+		}
+
+		monthButtons.forEach((btn) => {
+			btn.addEventListener(
+				'click',
+				() => {
+					const target = btn.dataset.monthFilter || 'all';
+					monthButtons.forEach((b) => {
+						b.classList.toggle('is-active', b === btn);
+					});
+					cards.forEach((card) => {
+						const show = target === 'all' || card.dataset.month === target;
+						card.style.display = show ? '' : 'none';
+					});
+					animateGrid();
+				},
+				{ signal }
+			);
+		});
+
+		viewButtons.forEach((btn) => {
+			btn.addEventListener(
+				'click',
+				() => {
+					const mode = btn.dataset.viewMode || 'gallery';
+					viewButtons.forEach((b) => {
+						b.classList.toggle('is-active', b === btn);
+					});
+					grid.dataset.view = mode;
+					animateGrid();
+				},
+				{ signal }
+			);
+		});
+
+		// Lightbox
+		const lightbox = document.getElementById('photo-lightbox');
+		const lbStage = lightbox?.querySelector<HTMLElement>('.lb-stage') || null;
+		const lbImg = document.getElementById('lb-img') as HTMLImageElement | null;
+		const lbCaption = document.getElementById('lb-caption');
+		const lbMeta = document.getElementById('lb-meta');
+		const lbClose = document.getElementById('lb-close');
+		const lbPrev = document.getElementById('lb-prev') as HTMLElement | null;
+		const lbNext = document.getElementById('lb-next') as HTMLElement | null;
+		let visibleCards: HTMLElement[] = [];
+		let currentIndex = 0;
+
+		function getVisibleCards(): HTMLElement[] {
+			return cards.filter((c) => c.style.display !== 'none');
+		}
+
+		function fitLightboxImage(natW: number, natH: number) {
+			if (!lbImg || !lbStage || !natW || !natH) return;
+			const availW = lbStage.clientWidth;
+			const availH = lbStage.clientHeight;
+			if (!availW || !availH) return;
+
+			const fitScale = Math.min(availW / natW, availH / natH);
+			const scale = fitScale < 1 ? fitScale : Math.min(fitScale, 2.5);
+			lbImg.style.width = `${Math.round(natW * scale)}px`;
+			lbImg.style.height = `${Math.round(natH * scale)}px`;
+		}
+
+		function fitCurrentImage() {
+			if (!lightbox || !lightbox.classList.contains('is-open') || !lbImg) return;
+			const card = visibleCards[currentIndex];
+			const natW = (card && Number(card.dataset.width)) || lbImg.naturalWidth || 0;
+			const natH = (card && Number(card.dataset.height)) || lbImg.naturalHeight || 0;
+			fitLightboxImage(natW, natH);
+		}
+
+		function showIndex(idx: number) {
+			if (!visibleCards.length || !lbImg || !lbCaption || !lbMeta) return;
+			currentIndex = Math.max(0, Math.min(visibleCards.length - 1, idx));
+			const card = visibleCards[currentIndex];
+			const thumb = card.querySelector('img');
+			const nextSrc = card.dataset.fullSrc || thumb?.currentSrc || thumb?.src || '';
+
+			if (lbImg.getAttribute('src') !== nextSrc) {
+				lbImg.classList.remove('is-ready');
+				lbImg.src = nextSrc;
+			}
+			if (lbImg.complete) {
+				lbImg.classList.add('is-ready');
+			}
+
+			lbImg.alt = card.dataset.caption || '';
+			lbCaption.textContent = card.dataset.caption || '';
+
+			const date = card.dataset.date || '';
+			const ratio = card.dataset.ratio || '';
+			const width = card.dataset.width || '';
+			const height = card.dataset.height || '';
+			const dims = ratio && width && height ? `${ratio} · ${width}×${height}` : '';
+			const curStr = String(currentIndex + 1).padStart(2, '0');
+			const totStr = String(visibleCards.length).padStart(2, '0');
+			const parts = [date, dims, `${curStr} / ${totStr}`].filter(Boolean);
+			lbMeta.textContent = parts.join('   ');
+
+			if (lbPrev) lbPrev.hidden = currentIndex <= 0;
+			if (lbNext) lbNext.hidden = currentIndex >= visibleCards.length - 1;
+
+			fitCurrentImage();
+		}
+
+		function openLightbox(card: HTMLElement) {
+			visibleCards = getVisibleCards();
+			const idx = visibleCards.indexOf(card);
+			if (idx === -1 || !lightbox) return;
+			lightbox.classList.add('is-open');
+			lightbox.setAttribute('aria-hidden', 'false');
+			document.documentElement.classList.add('modal-open');
+			showIndex(idx);
+			requestAnimationFrame(fitCurrentImage);
+		}
+
+		function closeLightbox() {
+			if (!lightbox) return;
+			lightbox.classList.remove('is-open');
+			lightbox.setAttribute('aria-hidden', 'true');
+			document.documentElement.classList.remove('modal-open');
+		}
+
+		if (lbImg) {
+			lbImg.addEventListener(
+				'load',
+				() => {
+					fitCurrentImage();
+					lbImg.classList.add('is-ready');
+				},
+				{ signal }
+			);
+		}
+		window.addEventListener('resize', fitCurrentImage, { signal });
+
+		cards.forEach((card) => {
+			const btn = card.querySelector('.photo-btn');
+			btn?.addEventListener('click', () => openLightbox(card), { signal });
+		});
+
+		lbClose?.addEventListener('click', closeLightbox, { signal });
+		lbPrev?.addEventListener('click', () => showIndex(currentIndex - 1), { signal });
+		lbNext?.addEventListener('click', () => showIndex(currentIndex + 1), { signal });
+
+		lightbox?.addEventListener(
+			'click',
+			(e) => {
+				if (
+					e.target === lightbox ||
+					(e.target instanceof Element && e.target.classList.contains('lb-stage'))
+				) {
+					closeLightbox();
+				}
+			},
+			{ signal }
+		);
+
+		document.addEventListener(
+			'keydown',
+			(e) => {
+				if (!lightbox || !lightbox.classList.contains('is-open')) return;
+				if (e.key === 'Escape') {
+					e.preventDefault();
+					closeLightbox();
+				} else if (e.key === 'ArrowLeft') {
+					e.preventDefault();
+					showIndex(currentIndex - 1);
+				} else if (e.key === 'ArrowRight') {
+					e.preventDefault();
+					showIndex(currentIndex + 1);
+				}
+			},
+			{ signal }
+		);
+	}
+
+	document.addEventListener('astro:page-load', initPhotosPage);
+	document.addEventListener('astro:before-swap', () => {
+		photosAbort?.abort();
+		photosAbort = null;
+	});
+</script>
+
+<style>
+	.photos-wrap {
+		padding-top: 64px;
+		padding-bottom: 24px;
+	}
+
+	.photos-top {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		grid-template-areas:
+			'title stats'
+			'subtitle subtitle'
+			'months switch';
+		align-items: center;
+		column-gap: 16px;
+		margin-bottom: 32px;
+	}
+
+	.page-title {
+		grid-area: title;
+		margin: 0;
+		font-size: 34px;
+		font-weight: 400;
+		line-height: 1.2;
+		color: var(--text-primary);
+		letter-spacing: -0.02em;
+	}
+
+	.page-stats {
+		grid-area: stats;
+		justify-self: end;
+		align-self: baseline;
+		font-size: 12px;
+		color: var(--text-muted);
+	}
+
+	.page-subtitle {
+		grid-area: subtitle;
+		margin: 12px 0 26px;
+		font-size: 14.5px;
+		color: var(--text-secondary);
+	}
+
+	.month-pills {
+		grid-area: months;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+
+	.view-switch {
+		grid-area: switch;
+		justify-self: end;
+		display: inline-flex;
+		padding: 3px;
+		border-radius: 999px;
+		background-color: var(--surface);
+		border: 1px solid var(--border);
+	}
+
+	.view-btn {
+		padding: 3px 11px;
+		border-radius: 999px;
+		font-size: 12px;
+		color: var(--text-muted);
+		transition:
+			background-color 0.15s ease,
+			color 0.15s ease;
+	}
+
+	.view-btn.is-active {
+		background-color: var(--bg);
+		color: var(--text-primary);
+		box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+	}
+
+	/* Gallery Masonry view */
+	.photo-grid[data-view='gallery'] {
+		column-count: 3;
+		column-gap: 18px;
+	}
+
+	.photo-grid[data-view='gallery'] .photo-card {
+		break-inside: avoid;
+		margin: 0 0 18px 0;
+		border-radius: 10px;
+		overflow: hidden;
+		background-color: var(--surface);
+		transition: opacity 0.22s ease;
+	}
+
+	.photo-grid[data-view='gallery']:has(.photo-card:hover) .photo-card:not(:hover),
+	.photo-grid[data-view='gallery']:has(.photo-card:focus-within) .photo-card:not(:focus-within) {
+		opacity: 0.65;
+	}
+
+	.photo-grid[data-view='gallery'] .film-meta {
+		display: none;
+	}
+
+	/* Film Contact-Sheet view */
+	.photo-grid[data-view='film'] {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 28px 22px;
+	}
+
+	.photo-grid[data-view='film'] .photo-card {
+		margin: 0;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.photo-grid[data-view='film'] .photo-btn {
+		aspect-ratio: 4 / 3;
+		border-radius: var(--radius-md);
+		background-color: var(--surface);
+		padding: 12px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		transition: background-color 0.2s ease;
+	}
+
+	.photo-grid[data-view='film'] .photo-card:hover .photo-btn,
+	.photo-grid[data-view='film'] .photo-card:focus-within .photo-btn {
+		background-color: var(--surface-hover);
+	}
+
+	.photo-grid[data-view='film'] .photo-img {
+		width: auto;
+		height: auto;
+		max-width: 100%;
+		max-height: 100%;
+		object-fit: contain;
+		border-radius: 4px;
+		transition: none;
+	}
+
+	.photo-grid[data-view='film'] .gallery-caption {
+		display: none;
+	}
+
+	.film-meta {
+		padding: 10px 2px 0;
+	}
+
+	.film-meta-top {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		font-size: 11px;
+		color: var(--text-muted);
+		margin-bottom: 4px;
+	}
+
+	.film-num {
+		transition: color 0.18s ease;
+	}
+
+	.film-caption {
+		font-size: 13px;
+		color: var(--text-secondary);
+		line-height: 1.45;
+		transition: color 0.18s ease;
+	}
+
+	.photo-grid[data-view='film'] .photo-card:hover .film-num,
+	.photo-grid[data-view='film'] .photo-card:focus-within .film-num,
+	.photo-grid[data-view='film'] .photo-card:hover .film-caption,
+	.photo-grid[data-view='film'] .photo-card:focus-within .film-caption {
+		color: var(--text-primary);
+	}
+
+	.photo-btn {
+		position: relative;
+		display: block;
+		width: 100%;
+		overflow: hidden;
+		cursor: pointer;
+	}
+
+	.photo-img {
+		width: 100%;
+		display: block;
+		transition: transform 0.35s ease;
+	}
+
+	.photo-grid[data-view='gallery'] .photo-card:hover .photo-img {
+		transform: scale(1.02);
+	}
+
+	.gallery-caption {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		padding: 28px 14px 12px;
+		background: linear-gradient(to top, rgba(16, 16, 14, 0.72), transparent);
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 2px;
+		text-align: left;
+		opacity: 0;
+		transition: opacity 0.2s ease;
+	}
+
+	.gallery-caption-meta {
+		font-size: 10.5px;
+		color: rgba(255, 255, 255, 0.78);
+		line-height: 1.3;
+	}
+
+	.gallery-caption-title {
+		font-size: 12.5px;
+		font-weight: 500;
+		color: #ffffff;
+		line-height: 1.35;
+	}
+
+	.photo-card:hover .gallery-caption,
+	.photo-card:focus-within .gallery-caption {
+		opacity: 1;
+	}
+
+	/* Lightbox */
+	.lightbox {
+		position: fixed;
+		inset: 0;
+		z-index: 70;
+		background-color: rgba(16, 16, 14, 0.94);
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		padding: 28px 56px 18px;
+		opacity: 0;
+		visibility: hidden;
+		pointer-events: none;
+		transition:
+			opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+			visibility 0.22s ease;
+	}
+
+	.lightbox.is-open {
+		opacity: 1;
+		visibility: visible;
+		pointer-events: auto;
+	}
+
+	.lb-stage {
+		flex: 1 1 auto;
+		min-height: 0;
+		width: 100%;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.lb-stage img {
+		max-width: 100%;
+		max-height: 100%;
+		object-fit: contain;
+		border-radius: 2px;
+		opacity: 0;
+		transition: opacity 0.2s ease;
+	}
+
+	.lb-stage img.is-ready {
+		opacity: 1;
+	}
+
+	.lb-caption-bar {
+		height: 44px;
+		flex-shrink: 0;
+		margin-top: 12px;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		text-align: center;
+		gap: 6px;
+		color: #ededeb;
+		font-size: 13.5px;
+		line-height: 1.5;
+	}
+
+	.lb-caption-bar .mono {
+		font-size: 11.5px;
+		color: rgba(255, 255, 255, 0.52);
+		letter-spacing: 0.02em;
+	}
+
+	.lb-close {
+		position: fixed;
+		top: 20px;
+		right: 24px;
+		width: 34px;
+		height: 34px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		color: rgba(255, 255, 255, 0.58);
+		font-size: 22px;
+		line-height: 1;
+		transition: color 0.15s ease;
+	}
+
+	.lb-nav {
+		position: fixed;
+		top: 50%;
+		transform: translateY(-50%);
+		width: 44px;
+		height: 64px;
+		color: rgba(255, 255, 255, 0.52);
+		font-size: 26px;
+		font-weight: 300;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		transition: color 0.15s ease;
+	}
+
+	.lb-nav:hover,
+	.lb-close:hover {
+		color: #ffffff;
+	}
+
+	.lb-prev {
+		left: 16px;
+	}
+
+	.lb-next {
+		right: 16px;
+	}
+
+	@media (max-width: 860px) {
+		.photo-grid[data-view='gallery'] {
+			column-count: 2;
+		}
+
+		.photo-grid[data-view='film'] {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+
+	@media (max-width: 640px) {
+		.photos-wrap {
+			padding-top: 34px;
+		}
+
+		.photos-top {
+			grid-template-areas:
+				'title switch'
+				'subtitle subtitle'
+				'stats stats'
+				'months months';
+			margin-bottom: 20px;
+		}
+
+		.page-subtitle {
+			margin: 12px 0 8px;
+		}
+
+		.page-stats {
+			justify-self: start;
+			align-self: start;
+			margin-bottom: 18px;
+		}
+
+		.photo-grid[data-view='gallery'] {
+			column-count: 1;
+		}
+
+		.photo-grid[data-view='film'] {
+			grid-template-columns: 1fr;
+		}
+
+		.lightbox {
+			padding: 52px 18px 64px;
+		}
+
+		.lb-nav {
+			top: auto;
+			bottom: 18px;
+			transform: none;
+		}
+	}
+</style>

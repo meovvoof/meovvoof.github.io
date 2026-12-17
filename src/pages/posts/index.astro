@@ -1,0 +1,796 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import {
+	estimateReadingMinutes,
+	formatFullDate,
+	formatMonthDay,
+	getPublishedPosts,
+} from '../../utils/posts';
+
+const posts = await getPublishedPosts();
+
+const postReadMinutes = new Map<string, number>();
+let totalMinutes = 0;
+for (const post of posts) {
+	const mins = estimateReadingMinutes(post.body);
+	postReadMinutes.set(post.id, mins);
+	totalMinutes += mins;
+}
+
+const tagCounts = new Map<string, number>();
+for (const post of posts) {
+	for (const tag of post.data.tags ?? []) {
+		tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
+	}
+}
+const sortedTags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+const VISIBLE_TAG_LIMIT = 5;
+const primaryTags = sortedTags.slice(0, VISIBLE_TAG_LIMIT);
+const extraTags = sortedTags.slice(VISIBLE_TAG_LIMIT);
+
+const yearMap = new Map<number, typeof posts>();
+for (const post of posts) {
+	const year = post.data.pubDate.getFullYear();
+	const group = yearMap.get(year) ?? [];
+	group.push(post);
+	yearMap.set(year, group);
+}
+const yearGroups = [...yearMap.entries()].sort((a, b) => b[0] - a[0]);
+const maxYearCount = Math.max(1, ...yearGroups.map(([, items]) => items.length));
+---
+
+<BaseLayout
+	title="文章"
+	description="全部文章归档，支持按标签与年份检索。"
+	crumb="/posts"
+	activeNav="posts"
+	footerNote="全部文章按年份与标签归档，阅读进度仅保存在本地浏览器。"
+>
+	<div class="container archive-wrap">
+		<div class="archive-grid">
+			<div class="archive-main">
+				<div class="archive-head">
+					<h1 class="page-title serif">文章</h1>
+					<span class="page-stats mono">{posts.length} 篇 · ~{totalMinutes} min</span>
+				</div>
+				<p class="page-subtitle">写给自己复盘的笔记，大多来自日常折腾、工具链和工程实践。</p>
+
+				<div class="tag-pills" role="group" aria-label="按标签筛选">
+					<button type="button" class="pill is-active" data-tag-filter="all">
+						<span>全部</span>
+						<span class="pill-count">{posts.length}</span>
+					</button>
+					{
+						primaryTags.map(([tag, count]) => (
+							<button type="button" class="pill" data-tag-filter={tag}>
+								<span class="mono">#{tag}</span>
+								<span class="pill-count">{count}</span>
+							</button>
+						))
+					}
+					{
+						extraTags.map(([tag, count]) => (
+							<button type="button" class="pill is-extra-tag" hidden data-tag-filter={tag}>
+								<span class="mono">#{tag}</span>
+								<span class="pill-count">{count}</span>
+							</button>
+						))
+					}
+					{
+						extraTags.length > 0 && (
+							<button
+								type="button"
+								class="pill tag-toggle-pill mono"
+								id="toggle-more-tags"
+								data-more-label={`+${extraTags.length} 更多`}
+								aria-expanded="false"
+							>
+								+{extraTags.length} 更多
+							</button>
+						)
+					}
+				</div>
+
+				<div class="archive-groups" id="archive-groups">
+					{
+						yearGroups.map(([year, groupPosts]) => (
+							<section class="year-group" data-year-group={String(year)}>
+								<div class="year-col mono">{year}</div>
+								<div class="year-rows">
+									{groupPosts.map((post) => {
+										const readMin = postReadMinutes.get(post.id) ?? 1;
+										return (
+											<a
+												href={`/posts/${post.id}/`}
+												class="archive-row"
+												data-year={String(year)}
+												data-tags={JSON.stringify(post.data.tags ?? [])}
+												data-slug={post.id}
+												data-title={post.data.title}
+												data-desc={post.data.description}
+												data-full-date={formatFullDate(post.data.pubDate)}
+												data-read-min={String(readMin)}
+											>
+												<div class="archive-row-left">
+													<span
+														class="archive-row-title serif"
+														transition:name={`post-title-${post.id}`}
+													>
+														{post.data.title}
+													</span>
+													<span class="read-badge mono" data-read-badge={post.id} />
+												</div>
+												<span class="archive-row-meta">
+													<span class="archive-row-readtime mono">~{readMin}m</span>
+													<time
+														class="archive-row-date mono"
+														datetime={post.data.pubDate.toISOString()}
+													>
+														{formatMonthDay(post.data.pubDate)}
+													</time>
+												</span>
+											</a>
+										);
+									})}
+								</div>
+							</section>
+						))
+					}
+				</div>
+
+				<p class="archive-empty" id="archive-empty" hidden>当前筛选条件下暂无文章。</p>
+			</div>
+
+			<aside class="archive-sidebar" aria-label="按年份统计">
+				<div class="sidebar-sticky" id="archive-sidebar-sticky">
+					<div id="sidebar-default">
+						<div class="sidebar-head">按年份</div>
+						<div class="year-bars">
+							{
+								yearGroups.map(([year, groupPosts]) => {
+									const pct = Math.round((groupPosts.length / maxYearCount) * 100);
+									return (
+										<button
+											type="button"
+											class="year-bar-btn"
+											data-year-filter={String(year)}
+											title={`只看 ${year} 年`}
+										>
+											<span class="year-bar-label mono">{year}</span>
+											<span class="year-bar-track">
+												<span class="year-bar-fill" style={`width: ${pct}%`} />
+											</span>
+											<span class="year-bar-count mono">
+												{String(groupPosts.length).padStart(2, '0')}
+											</span>
+										</button>
+									);
+								})
+							}
+						</div>
+
+						<div class="read-summary mono">
+							已读 <span id="read-count">0</span> / {posts.length}
+						</div>
+					</div>
+
+					<div class="sidebar-preview" id="sidebar-preview" aria-hidden="true">
+						<div class="preview-meta mono" id="preview-meta"></div>
+						<div class="preview-title serif" id="preview-title"></div>
+						<p class="preview-desc" id="preview-desc"></p>
+						<div class="preview-tags mono" id="preview-tags"></div>
+						<div class="preview-status" id="preview-status" hidden></div>
+					</div>
+				</div>
+			</aside>
+		</div>
+	</div>
+</BaseLayout>
+
+<script>
+	import { loadReadingRecords } from '../../scripts/readingStorage';
+
+	let archiveAbort: AbortController | null = null;
+	let hideTimer: ReturnType<typeof setTimeout> | null = null;
+
+	function initArchivePage() {
+		archiveAbort?.abort();
+		if (hideTimer) clearTimeout(hideTimer);
+		hideTimer = null;
+
+		const groupsContainer = document.getElementById('archive-groups');
+		if (!groupsContainer) return;
+
+		const controller = new AbortController();
+		archiveAbort = controller;
+		const { signal } = controller;
+
+		let activeTag = 'all';
+		let activeYear = 'all';
+
+		const params = new URLSearchParams(window.location.search);
+		const initialTag = params.get('tag');
+		if (initialTag) activeTag = initialTag;
+
+		const tagButtons = document.querySelectorAll<HTMLElement>('[data-tag-filter]');
+		const yearButtons = document.querySelectorAll<HTMLElement>('[data-year-filter]');
+		const moreBtn = document.getElementById('toggle-more-tags');
+		const extraTags = document.querySelectorAll<HTMLElement>('.is-extra-tag');
+		const groups = document.querySelectorAll<HTMLElement>('[data-year-group]');
+		const emptyEl = document.getElementById('archive-empty');
+		let tagsExpanded = false;
+
+		function setTagsExpanded(expanded: boolean, animate = false) {
+			tagsExpanded = expanded;
+			extraTags.forEach((el) => {
+				el.hidden = !expanded;
+				if (expanded && animate) {
+					el.classList.remove('soft-enter');
+					void el.offsetWidth;
+					el.classList.add('soft-enter');
+				}
+			});
+			if (moreBtn) {
+				moreBtn.textContent = expanded ? '收起' : moreBtn.dataset.moreLabel || '更多';
+				moreBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+			}
+		}
+
+		if (moreBtn) {
+			moreBtn.addEventListener(
+				'click',
+				() => {
+					setTagsExpanded(!tagsExpanded, true);
+				},
+				{ signal }
+			);
+		}
+
+		function applyFilters(animate = false) {
+			let visibleCount = 0;
+
+			groups.forEach((group) => {
+				const groupYear = group.dataset.yearGroup;
+				const rows = group.querySelectorAll<HTMLElement>('.archive-row');
+				let groupVisible = 0;
+
+				rows.forEach((row) => {
+					const rowYear = row.dataset.year;
+					let tags: string[] = [];
+					try {
+						tags = JSON.parse(row.dataset.tags || '[]');
+					} catch {}
+
+					const matchTag = activeTag === 'all' || tags.includes(activeTag);
+					const matchYear = activeYear === 'all' || rowYear === activeYear;
+					const show = matchTag && matchYear;
+
+					row.style.display = show ? '' : 'none';
+					if (show) {
+						groupVisible += 1;
+						visibleCount += 1;
+					}
+				});
+
+				group.style.display =
+					groupVisible > 0 && (activeYear === 'all' || groupYear === activeYear) ? '' : 'none';
+			});
+
+			if (emptyEl) emptyEl.hidden = visibleCount > 0;
+
+			if (animate && groupsContainer) {
+				groupsContainer.classList.remove('soft-enter');
+				void groupsContainer.offsetWidth;
+				groupsContainer.classList.add('soft-enter');
+			}
+
+			tagButtons.forEach((btn) => {
+				const isMatch = btn.dataset.tagFilter === activeTag;
+				btn.classList.toggle('is-active', isMatch);
+				if (isMatch && btn.classList.contains('is-extra-tag') && !tagsExpanded) {
+					setTagsExpanded(true, false);
+				}
+			});
+
+			yearButtons.forEach((btn) => {
+				btn.classList.toggle('is-active', btn.dataset.yearFilter === activeYear);
+			});
+		}
+
+		tagButtons.forEach((btn) => {
+			btn.addEventListener(
+				'click',
+				() => {
+					activeTag = btn.dataset.tagFilter || 'all';
+					applyFilters(true);
+				},
+				{ signal }
+			);
+		});
+
+		yearButtons.forEach((btn) => {
+			btn.addEventListener(
+				'click',
+				() => {
+					const y = btn.dataset.yearFilter || 'all';
+					activeYear = activeYear === y ? 'all' : y;
+					applyFilters(true);
+				},
+				{ signal }
+			);
+		});
+
+		applyFilters(false);
+
+		// Populate reading progress badges from localStorage
+		const records = loadReadingRecords();
+		let completedCount = 0;
+
+		document.querySelectorAll<HTMLElement>('[data-read-badge]').forEach((badge) => {
+			const slug = badge.dataset.readBadge;
+			const rec = slug ? records[slug] : undefined;
+			if (!rec) {
+				badge.textContent = '';
+				return;
+			}
+
+			if (rec.completed || rec.percent >= 90) {
+				completedCount += 1;
+				badge.textContent = '✓';
+			} else if (rec.percent >= 5) {
+				badge.textContent = `重读 ${rec.percent}%`;
+			} else {
+				badge.textContent = '';
+			}
+		});
+
+		const readCountEl = document.getElementById('read-count');
+		if (readCountEl) {
+			readCountEl.textContent = String(completedCount);
+		}
+
+		// Right sidebar live hover preview with smooth crossfade
+		const sidebarSticky = document.getElementById('archive-sidebar-sticky');
+		const sidebarPreview = document.getElementById('sidebar-preview');
+		const previewMeta = document.getElementById('preview-meta');
+		const previewTitle = document.getElementById('preview-title');
+		const previewDesc = document.getElementById('preview-desc');
+		const previewTags = document.getElementById('preview-tags');
+		const previewStatus = document.getElementById('preview-status');
+
+		function showPreview(row: HTMLElement) {
+			if (!sidebarSticky || !sidebarPreview) return;
+			if (hideTimer) clearTimeout(hideTimer);
+
+			const slug = row.dataset.slug || '';
+			const fullDate = row.dataset.fullDate || '';
+			const readMin = row.dataset.readMin || '1';
+			const title = row.dataset.title || '';
+			const desc = row.dataset.desc || '';
+			let tags: string[] = [];
+			try {
+				tags = JSON.parse(row.dataset.tags || '[]');
+			} catch {}
+
+			if (previewMeta) previewMeta.textContent = `${fullDate} · ~${readMin} min`;
+			if (previewTitle) previewTitle.textContent = title;
+			if (previewDesc) previewDesc.textContent = desc;
+			if (previewTags) {
+				previewTags.textContent = tags.map((t) => `#${t}`).join('  ');
+				previewTags.hidden = tags.length === 0;
+			}
+
+			if (previewStatus) {
+				const rec = slug ? records[slug] : undefined;
+				if (rec && (rec.completed || rec.percent >= 90)) {
+					previewStatus.textContent = '✓ 已读完';
+					previewStatus.hidden = false;
+				} else if (rec && rec.percent >= 5) {
+					previewStatus.textContent = `重读至 ${rec.percent}%`;
+					previewStatus.hidden = false;
+				} else {
+					previewStatus.textContent = '';
+					previewStatus.hidden = true;
+				}
+			}
+
+			sidebarSticky.classList.add('is-previewing');
+			sidebarPreview.setAttribute('aria-hidden', 'false');
+		}
+
+		function scheduleHidePreview() {
+			if (hideTimer) clearTimeout(hideTimer);
+			hideTimer = setTimeout(() => {
+				if (sidebarSticky) sidebarSticky.classList.remove('is-previewing');
+				if (sidebarPreview) sidebarPreview.setAttribute('aria-hidden', 'true');
+			}, 60);
+		}
+
+		document.querySelectorAll<HTMLElement>('.archive-row').forEach((row) => {
+			row.addEventListener('mouseenter', () => showPreview(row), { signal });
+			row.addEventListener('focus', () => showPreview(row), { signal });
+			row.addEventListener('mouseleave', scheduleHidePreview, { signal });
+			row.addEventListener('blur', scheduleHidePreview, { signal });
+		});
+	}
+
+	document.addEventListener('astro:page-load', initArchivePage);
+	document.addEventListener('astro:before-swap', () => {
+		archiveAbort?.abort();
+		archiveAbort = null;
+		if (hideTimer) clearTimeout(hideTimer);
+		hideTimer = null;
+	});
+</script>
+
+<style>
+	.archive-wrap {
+		padding-top: 64px;
+		padding-bottom: 24px;
+	}
+
+	.archive-grid {
+		display: grid;
+		grid-template-columns: minmax(0, 680px) 220px;
+		justify-content: space-between;
+		gap: 56px;
+		align-items: stretch;
+	}
+
+	.archive-head {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 16px;
+	}
+
+	.page-title {
+		margin: 0;
+		font-size: 34px;
+		font-weight: 400;
+		line-height: 1.2;
+		color: var(--text-primary);
+		letter-spacing: -0.02em;
+	}
+
+	.page-stats {
+		font-size: 12px;
+		color: var(--text-muted);
+		white-space: nowrap;
+	}
+
+	.page-subtitle {
+		margin: 12px 0 28px;
+		font-size: 14.5px;
+		color: var(--text-secondary);
+	}
+
+	.tag-pills {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+		margin-bottom: 44px;
+	}
+
+	.tag-toggle-pill {
+		background-color: transparent;
+		color: var(--text-muted);
+	}
+
+	.tag-toggle-pill:hover,
+	.tag-toggle-pill:focus-visible {
+		background-color: var(--surface);
+		color: var(--text-primary);
+	}
+
+	.archive-groups {
+		display: flex;
+		flex-direction: column;
+		gap: 40px;
+	}
+
+	.year-group {
+		display: flex;
+		align-items: flex-start;
+		gap: 28px;
+	}
+
+	.year-col {
+		width: 56px;
+		flex-shrink: 0;
+		padding-top: 12px;
+		font-size: 13px;
+		color: var(--text-muted);
+	}
+
+	.year-rows {
+		flex: 1 1 auto;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.archive-row {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 16px;
+		margin: 0 -14px;
+		padding: 11px 14px;
+		border-radius: 10px;
+		transition: background-color 0.18s ease;
+	}
+
+	.archive-row:hover,
+	.archive-row:focus-visible {
+		background-color: var(--surface);
+		outline: none;
+	}
+
+	.archive-row-left {
+		min-width: 0;
+		display: flex;
+		align-items: baseline;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+
+	.archive-row-title {
+		font-size: 16px;
+		font-weight: 400;
+		color: var(--text-primary);
+		line-height: 1.5;
+	}
+
+	.read-badge {
+		font-size: 11.5px;
+		color: var(--text-muted);
+	}
+
+	.read-badge:empty {
+		display: none;
+	}
+
+	.archive-row-meta {
+		display: inline-flex;
+		align-items: baseline;
+		justify-content: flex-end;
+		gap: 10px;
+		flex-shrink: 0;
+	}
+
+	.archive-row-readtime {
+		font-size: 11.5px;
+		color: var(--text-muted);
+		opacity: 0;
+		transform: translateX(4px);
+		transition:
+			opacity 0.18s ease,
+			transform 0.18s ease;
+	}
+
+	.archive-row-date {
+		font-size: 12.5px;
+		color: var(--text-muted);
+		transition: color 0.18s ease;
+	}
+
+	.archive-row:hover .archive-row-readtime,
+	.archive-row:focus-visible .archive-row-readtime {
+		opacity: 1;
+		transform: translateX(0);
+	}
+
+	.archive-row:hover .archive-row-date,
+	.archive-row:focus-visible .archive-row-date {
+		color: var(--text-primary);
+	}
+
+	.archive-empty {
+		margin: 36px 0;
+		font-size: 14px;
+		color: var(--text-muted);
+	}
+
+	.sidebar-sticky {
+		position: sticky;
+		top: 96px;
+		display: grid;
+		grid-template-areas: 'stack';
+		align-items: start;
+	}
+
+	#sidebar-default,
+	.sidebar-preview {
+		grid-area: stack;
+		transition:
+			opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+			transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+			visibility 0.2s ease;
+	}
+
+	.sidebar-head {
+		font-size: 12px;
+		color: var(--text-muted);
+		margin-bottom: 14px;
+	}
+
+	.year-bars {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+
+	.year-bar-btn {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		width: 100%;
+		padding: 3px 0;
+		color: var(--text-muted);
+		transition: color 0.15s ease;
+	}
+
+	.year-bar-btn:hover,
+	.year-bar-btn.is-active {
+		color: var(--text-primary);
+	}
+
+	.year-bar-label {
+		font-size: 12px;
+		width: 34px;
+		text-align: left;
+		flex-shrink: 0;
+	}
+
+	.year-bar-track {
+		position: relative;
+		flex: 1 1 auto;
+		height: 2px;
+		background-color: var(--border);
+		border-radius: 2px;
+		overflow: hidden;
+	}
+
+	.year-bar-fill {
+		display: block;
+		height: 100%;
+		background-color: currentColor;
+		opacity: 0.72;
+		border-radius: 2px;
+		transition:
+			background-color 0.15s ease,
+			opacity 0.15s ease;
+	}
+
+	.year-bar-btn:hover .year-bar-fill,
+	.year-bar-btn.is-active .year-bar-fill {
+		opacity: 1;
+	}
+
+	.year-bar-count {
+		font-size: 11.5px;
+		width: 18px;
+		text-align: right;
+		flex-shrink: 0;
+	}
+
+	.read-summary {
+		margin-top: 24px;
+		font-size: 12px;
+		color: var(--text-muted);
+	}
+
+	.sidebar-preview {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		opacity: 0;
+		visibility: hidden;
+		pointer-events: none;
+		transform: translateY(4px);
+	}
+
+	.sidebar-sticky.is-previewing #sidebar-default {
+		opacity: 0;
+		visibility: hidden;
+		pointer-events: none;
+		transform: translateY(-4px);
+	}
+
+	.sidebar-sticky.is-previewing .sidebar-preview {
+		opacity: 1;
+		visibility: visible;
+		pointer-events: auto;
+		transform: translateY(0);
+	}
+
+	.preview-meta {
+		font-size: 11.5px;
+		color: var(--text-muted);
+	}
+
+	.preview-title {
+		font-size: 15.5px;
+		font-weight: 700;
+		line-height: 1.4;
+		color: var(--text-primary);
+	}
+
+	.preview-desc {
+		margin: 0;
+		font-size: 12.5px;
+		line-height: 1.65;
+		color: var(--text-secondary);
+	}
+
+	.preview-tags {
+		font-size: 11.5px;
+		color: var(--text-muted);
+		line-height: 1.5;
+	}
+
+	.preview-status {
+		margin-top: 2px;
+		font-size: 12px;
+		color: var(--text-primary);
+	}
+
+	@media (max-width: 860px) {
+		.archive-grid {
+			grid-template-columns: 1fr;
+			gap: 0;
+		}
+
+		.archive-sidebar {
+			display: none;
+		}
+	}
+
+	@media (max-width: 640px) {
+		.archive-wrap {
+			padding-top: 34px;
+		}
+
+		.year-group {
+			flex-direction: column;
+			align-items: stretch;
+			gap: 8px;
+		}
+
+		.year-col {
+			width: auto;
+			padding-top: 0;
+		}
+
+		.year-rows {
+			width: 100%;
+		}
+
+		.archive-row {
+			align-items: flex-start;
+			gap: 14px;
+			padding: 10px 12px;
+		}
+
+		.archive-row-left {
+			flex-direction: column;
+			align-items: flex-start;
+			gap: 3px;
+		}
+
+		.archive-row-meta {
+			flex-direction: column-reverse;
+			align-items: flex-end;
+			gap: 2px;
+			padding-top: 2px;
+		}
+
+		.archive-row-readtime {
+			opacity: 1;
+			transform: none;
+			font-size: 11px;
+		}
+	}
+</style>

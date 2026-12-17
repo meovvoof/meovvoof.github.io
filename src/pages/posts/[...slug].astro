@@ -1,0 +1,37 @@
+---
+import { render } from 'astro:content';
+import BlogPost from '../../layouts/BlogPost.astro';
+import {
+	estimateReadingMinutes,
+	getPublishedPosts,
+	getRelatedPosts,
+} from '../../utils/posts';
+
+export async function getStaticPaths() {
+	const posts = await getPublishedPosts();
+	return posts.map((post, index) => ({
+		params: { slug: post.id },
+		props: {
+			post,
+			prevPost: index > 0 ? posts[index - 1] : null,
+			nextPost: index < posts.length - 1 ? posts[index + 1] : null,
+			relatedPosts: getRelatedPosts(post, posts, 2),
+		},
+	}));
+}
+
+const { post, prevPost, nextPost, relatedPosts } = Astro.props;
+const { Content, headings } = await render(post);
+const readingMinutes = estimateReadingMinutes(post.body);
+---
+
+<BlogPost
+	post={post}
+	headings={headings}
+	readingMinutes={readingMinutes}
+	prevPost={prevPost}
+	nextPost={nextPost}
+	relatedPosts={relatedPosts}
+>
+	<Content />
+</BlogPost>

@@ -1,0 +1,289 @@
+<div
+	class="modal-backdrop"
+	id="shortcuts-modal"
+	aria-hidden="true"
+	role="dialog"
+	aria-modal="true"
+	aria-label="键盘快捷键"
+>
+	<div class="modal-card shortcuts-card">
+		<div class="shortcuts-head">
+			<span class="serif shortcuts-title">键盘快捷键</span>
+			<button type="button" class="shortcuts-esc-btn mono" data-close-shortcuts>Esc</button>
+		</div>
+
+		<div class="shortcuts-body">
+			<div class="shortcut-group">
+				<div class="shortcut-group-title">全局</div>
+				<div class="shortcut-row">
+					<span>打开命令面板 / 搜索</span>
+					<span class="shortcut-keys">
+						<span class="shortcut-cap mono">&#8984;K</span>
+						<span class="shortcut-sep mono">/</span>
+						<span class="shortcut-cap mono">/</span>
+					</span>
+				</div>
+				<div class="shortcut-row">
+					<span>切换深色 / 浅色模式</span>
+					<span class="shortcut-cap mono">D</span>
+				</div>
+				<div class="shortcut-row">
+					<span>显示快捷键说明</span>
+					<span class="shortcut-cap mono">?</span>
+				</div>
+			</div>
+
+			<div class="shortcut-group">
+				<div class="shortcut-group-title">页面跳转</div>
+				<div class="shortcut-row">
+					<span>前往关于</span>
+					<span class="shortcut-keys">
+						<span class="shortcut-cap mono">G</span>
+						<span class="shortcut-cap mono">H</span>
+					</span>
+				</div>
+				<div class="shortcut-row">
+					<span>前往文章</span>
+					<span class="shortcut-keys">
+						<span class="shortcut-cap mono">G</span>
+						<span class="shortcut-cap mono">P</span>
+					</span>
+				</div>
+				<div class="shortcut-row">
+					<span>前往项目</span>
+					<span class="shortcut-keys">
+						<span class="shortcut-cap mono">G</span>
+						<span class="shortcut-cap mono">R</span>
+					</span>
+				</div>
+				<div class="shortcut-row">
+					<span>前往相册</span>
+					<span class="shortcut-keys">
+						<span class="shortcut-cap mono">G</span>
+						<span class="shortcut-cap mono">A</span>
+					</span>
+				</div>
+				<div class="shortcut-row">
+					<span>前往近况与工具</span>
+					<span class="shortcut-keys">
+						<span class="shortcut-cap mono">G</span>
+						<span class="shortcut-cap mono">N</span>
+					</span>
+				</div>
+				<div class="shortcut-row">
+					<span>回到顶部</span>
+					<span class="shortcut-keys">
+						<span class="shortcut-cap mono">G</span>
+						<span class="shortcut-cap mono">G</span>
+					</span>
+				</div>
+			</div>
+
+			<div class="shortcut-group">
+				<div class="shortcut-group-title">文章阅读</div>
+				<div class="shortcut-row">
+					<span>专注阅读模式</span>
+					<span class="shortcut-cap mono">Z</span>
+				</div>
+				<div class="shortcut-row">
+					<span>上一篇文章</span>
+					<span class="shortcut-cap mono">[</span>
+				</div>
+				<div class="shortcut-row">
+					<span>下一篇文章</span>
+					<span class="shortcut-cap mono">]</span>
+				</div>
+				<div class="shortcut-row">
+					<span>高亮代码行 / 范围</span>
+					<span class="shortcut-keys">
+						<span class="shortcut-cap mono">Click</span>
+						<span class="shortcut-sep mono">+</span>
+						<span class="shortcut-cap mono">Shift</span>
+					</span>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<script>
+	let shortcutsAbort: AbortController | null = null;
+
+	function initShortcutsModal() {
+		shortcutsAbort?.abort();
+		const modal = document.getElementById('shortcuts-modal');
+		if (!modal) return;
+
+		const controller = new AbortController();
+		shortcutsAbort = controller;
+		const { signal } = controller;
+
+		function openShortcuts() {
+			if (!modal) return;
+			modal.classList.add('is-open');
+			modal.setAttribute('aria-hidden', 'false');
+			document.documentElement.classList.add('modal-open');
+		}
+
+		function closeShortcuts() {
+			if (!modal) return;
+			modal.classList.remove('is-open');
+			modal.setAttribute('aria-hidden', 'true');
+			document.documentElement.classList.remove('modal-open');
+		}
+
+		window.__blogShortcuts = {
+			open: openShortcuts,
+			close: closeShortcuts,
+			isOpen: () => modal.classList.contains('is-open'),
+		};
+
+		document.querySelectorAll('[data-open-shortcuts]').forEach((btn) => {
+			btn.addEventListener('click', openShortcuts, { signal });
+		});
+
+		modal.addEventListener(
+			'click',
+			(e) => {
+				const target = e.target as HTMLElement | null;
+				if (target === modal || target?.closest('[data-close-shortcuts]')) {
+					closeShortcuts();
+				}
+			},
+			{ signal }
+		);
+	}
+
+	document.addEventListener('astro:page-load', initShortcutsModal);
+	document.addEventListener('astro:before-swap', () => {
+		shortcutsAbort?.abort();
+		shortcutsAbort = null;
+	});
+</script>
+
+<style>
+	.modal-backdrop {
+		position: fixed;
+		inset: 0;
+		z-index: 60;
+		background-color: var(--overlay-bg);
+		-webkit-backdrop-filter: blur(4px);
+		backdrop-filter: blur(4px);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		padding: 20px 18px;
+		opacity: 0;
+		visibility: hidden;
+		pointer-events: none;
+		transition:
+			opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+			visibility 0.2s ease;
+	}
+
+	.modal-backdrop.is-open {
+		opacity: 1;
+		visibility: visible;
+		pointer-events: auto;
+	}
+
+	.shortcuts-card {
+		width: 100%;
+		max-width: 440px;
+		max-height: calc(100vh - 40px);
+		overflow-y: auto;
+		background-color: var(--bg);
+		border: 1px solid var(--border-strong);
+		border-radius: 12px;
+		box-shadow: 0 20px 50px rgba(0, 0, 0, 0.16);
+		transform: translateY(-6px) scale(0.985);
+		transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+	}
+
+	.modal-backdrop.is-open .shortcuts-card {
+		transform: translateY(0) scale(1);
+	}
+
+	.shortcuts-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 18px 22px 12px;
+	}
+
+	.shortcuts-title {
+		font-size: 16px;
+		font-weight: 700;
+		color: var(--text-primary);
+	}
+
+	.shortcuts-esc-btn {
+		font-size: 11.5px;
+		color: var(--text-muted);
+		padding: 2px 4px;
+		transition: color 0.15s ease;
+	}
+
+	.shortcuts-esc-btn:hover {
+		color: var(--text-primary);
+	}
+
+	.shortcuts-body {
+		padding: 4px 22px 20px;
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+	}
+
+	.shortcut-group {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+
+	.shortcut-group + .shortcut-group {
+		padding-top: 14px;
+		border-top: 1px solid var(--border);
+	}
+
+	.shortcut-group-title {
+		font-size: 11.5px;
+		color: var(--text-muted);
+		margin-bottom: 2px;
+	}
+
+	.shortcut-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		font-size: 13px;
+		color: var(--text-body);
+	}
+
+	.shortcut-keys {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+	}
+
+	.shortcut-sep {
+		font-size: 11px;
+		color: var(--text-muted);
+		padding: 0 1px;
+	}
+
+	.shortcut-cap {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 22px;
+		height: 22px;
+		padding: 0 6px;
+		border-radius: 5px;
+		background-color: var(--surface);
+		border: 1px solid var(--border);
+		font-size: 11px;
+		color: var(--text-secondary);
+	}
+</style>

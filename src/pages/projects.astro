@@ -1,0 +1,502 @@
+---
+import { GITHUB_URL, GITHUB_USERNAME } from '../consts';
+import { PROJECTS, type Project } from '../data/projects';
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+const appProjects = PROJECTS.filter((p) => p.category === 'app');
+const toolProjects = PROJECTS.filter((p) => p.category === 'tool');
+
+function iconSvg(icon: Project['icon']) {
+	switch (icon) {
+		case 'terminal':
+			return '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3"/><path d="M13 15h4"/>';
+		case 'gamepad':
+			return '<rect x="2" y="6" width="20" height="12" rx="3"/><path d="M6 12h4"/><path d="M8 10v4"/><circle cx="15" cy="11" r="1"/><circle cx="17" cy="13" r="1"/>';
+		case 'layers':
+			return '<path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/>';
+		case 'palette':
+			return '<circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1"/><circle cx="14" cy="9" r="1"/><circle cx="15" cy="14" r="1"/>';
+		case 'box':
+			return '<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>';
+		default:
+			return '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/><path d="M9 20V9"/>';
+	}
+}
+---
+
+<BaseLayout
+	title="项目"
+	description="业余写的几个小应用，还有平时为了省事顺手封的组件和模板。"
+	crumb="/projects"
+	activeNav="projects"
+	footerNote="平时折腾的小应用与工具合集，点击任意卡片即可直达源码仓库。"
+>
+	<div class="container projects-wrap">
+		<div class="projects-head">
+			<h1 class="page-title serif">项目</h1>
+			<a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" class="page-stats mono">
+				{String(PROJECTS.length).padStart(2, '0')} 项 · github.com/{GITHUB_USERNAME} &#8599;
+			</a>
+		</div>
+		<p class="page-subtitle">业余写的几个小应用，还有平时为了省事顺手封的组件和模板。</p>
+
+		<div class="filter-pills" role="group" aria-label="按分类筛选项目">
+			<button type="button" class="pill is-active" data-project-filter="all">
+				<span>全部</span>
+				<span class="pill-count">{PROJECTS.length}</span>
+			</button>
+			<button type="button" class="pill" data-project-filter="app">
+				<span>应用</span>
+				<span class="pill-count">{appProjects.length}</span>
+			</button>
+			<button type="button" class="pill" data-project-filter="tool">
+				<span>工具 / 组件</span>
+				<span class="pill-count">{toolProjects.length}</span>
+			</button>
+		</div>
+
+		<section class="project-group" data-group="app" aria-labelledby="group-app-title">
+			<div class="section-head group-head">
+				<h2 id="group-app-title" class="section-label">应用</h2>
+				<span class="section-more mono">{appProjects.length} 项</span>
+			</div>
+
+			<div class="app-cards-grid">
+				{
+					appProjects.map((project) => (
+						<article class="app-card">
+							<div class="app-card-top">
+								<span class="project-index mono">
+									<span>{project.index}</span>
+									<svg
+										width="14"
+										height="14"
+										viewBox="0 0 24 24"
+										fill="none"
+										stroke="currentColor"
+										stroke-width="1.6"
+										stroke-linecap="round"
+										stroke-linejoin="round"
+										aria-hidden="true"
+										set:html={iconSvg(project.icon)}
+									/>
+								</span>
+								<a
+									href={project.url}
+									target="_blank"
+									rel="noopener noreferrer"
+									class="repo-link card-primary-link mono"
+								>
+									<span>{project.repo}</span>
+									<span class="repo-arrow" aria-hidden="true">&#8599;</span>
+								</a>
+							</div>
+
+							<h3 class="app-card-name serif">{project.name}</h3>
+							<p class="app-card-summary">{project.summary}</p>
+							<p class="app-card-detail">{project.detail}</p>
+
+							<div class="app-card-foot">
+								<span class="project-stack mono">{project.stack.join('  ·  ')}</span>
+								{project.postSlug && (
+									<a href={`/posts/${project.postSlug}/`} class="note-link mono">
+										读笔记 &rarr;
+									</a>
+								)}
+							</div>
+						</article>
+					))
+				}
+			</div>
+		</section>
+
+		<section class="project-group" data-group="tool" aria-labelledby="group-tool-title">
+			<div class="section-head group-head">
+				<h2 id="group-tool-title" class="section-label">工具 / 组件</h2>
+				<span class="section-more mono">{toolProjects.length} 项</span>
+			</div>
+
+			<div class="tool-list">
+				{
+					toolProjects.map((project) => (
+						<article class="tool-row">
+							<div class="tool-index-col mono">
+								<span>{project.index}</span>
+								<svg
+									width="14"
+									height="14"
+									viewBox="0 0 24 24"
+									fill="none"
+									stroke="currentColor"
+									stroke-width="1.6"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+									aria-hidden="true"
+									set:html={iconSvg(project.icon)}
+								/>
+							</div>
+
+							<div class="tool-main-col">
+								<div class="tool-title-line">
+									<h3 class="tool-name serif">{project.name}</h3>
+									<span class="tool-stack mono">{project.stack.join('  ·  ')}</span>
+								</div>
+								<p class="tool-summary">{project.summary}</p>
+								<p class="tool-detail">{project.detail}</p>
+							</div>
+
+							<div class="tool-links-col">
+								<a
+									href={project.url}
+									target="_blank"
+									rel="noopener noreferrer"
+									class="repo-link card-primary-link mono"
+								>
+									<span>{project.repo}</span>
+									<span class="repo-arrow" aria-hidden="true">&#8599;</span>
+								</a>
+								{project.postSlug && (
+									<a href={`/posts/${project.postSlug}/`} class="note-link mono">
+										读笔记 &rarr;
+									</a>
+								)}
+							</div>
+						</article>
+					))
+				}
+			</div>
+		</section>
+	</div>
+</BaseLayout>
+
+<script>
+	let projectsAbort: AbortController | null = null;
+
+	function initProjectsPage() {
+		projectsAbort?.abort();
+		const buttons = document.querySelectorAll<HTMLElement>('[data-project-filter]');
+		const groups = document.querySelectorAll<HTMLElement>('[data-group]');
+		if (!buttons.length) return;
+
+		const controller = new AbortController();
+		projectsAbort = controller;
+
+		buttons.forEach((btn) => {
+			btn.addEventListener(
+				'click',
+				() => {
+					const target = btn.dataset.projectFilter || 'all';
+					buttons.forEach((b) => {
+						b.classList.toggle('is-active', b === btn);
+					});
+					groups.forEach((g) => {
+						const cat = g.dataset.group;
+						const show = target === 'all' || target === cat;
+						g.style.display = show ? '' : 'none';
+						if (show) {
+							g.classList.remove('soft-enter');
+							void g.offsetWidth;
+							g.classList.add('soft-enter');
+						}
+					});
+				},
+				{ signal: controller.signal }
+			);
+		});
+	}
+
+	document.addEventListener('astro:page-load', initProjectsPage);
+	document.addEventListener('astro:before-swap', () => {
+		projectsAbort?.abort();
+		projectsAbort = null;
+	});
+</script>
+
+<style>
+	.projects-wrap {
+		padding-top: 64px;
+		padding-bottom: 24px;
+	}
+
+	.projects-head {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 16px;
+		flex-wrap: wrap;
+	}
+
+	.page-title {
+		margin: 0;
+		font-size: 34px;
+		font-weight: 400;
+		line-height: 1.2;
+		color: var(--text-primary);
+		letter-spacing: -0.02em;
+	}
+
+	.page-stats {
+		font-size: 12px;
+		color: var(--text-muted);
+		transition: color 0.15s ease;
+	}
+
+	.page-stats:hover {
+		color: var(--text-primary);
+	}
+
+	.page-subtitle {
+		margin: 12px 0 28px;
+		font-size: 14.5px;
+		color: var(--text-secondary);
+	}
+
+	.filter-pills {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		margin-bottom: 48px;
+	}
+
+	.project-group {
+		margin-bottom: 60px;
+	}
+
+	.project-group:last-child {
+		margin-bottom: 12px;
+	}
+
+	.group-head .section-label {
+		margin: 0;
+	}
+
+	.app-cards-grid {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 20px;
+	}
+
+	.app-card {
+		position: relative;
+		cursor: pointer;
+		display: flex;
+		flex-direction: column;
+		padding: 26px 28px;
+		border-radius: var(--radius-md);
+		background-color: var(--surface);
+		border: 1px solid transparent;
+		transition: background-color 0.18s ease;
+	}
+
+	.app-card:hover,
+	.app-card:focus-within {
+		background-color: var(--surface-hover);
+	}
+
+	.app-card-top {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		margin-bottom: 22px;
+	}
+
+	.project-index {
+		display: inline-flex;
+		align-items: center;
+		gap: 10px;
+		font-size: 12px;
+		color: var(--text-muted);
+		transition: color 0.18s ease;
+	}
+
+	.repo-link {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		font-size: 12px;
+		color: var(--text-muted);
+		transition: color 0.18s ease;
+	}
+
+	.card-primary-link::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: 1;
+		border-radius: inherit;
+	}
+
+	.repo-arrow {
+		display: inline-block;
+		transition: transform 0.18s ease;
+	}
+
+	.app-card:hover .project-index,
+	.app-card:focus-within .project-index,
+	.app-card:hover .repo-link,
+	.app-card:focus-within .repo-link,
+	.tool-row:hover .tool-index-col,
+	.tool-row:focus-within .tool-index-col,
+	.tool-row:hover .repo-link,
+	.tool-row:focus-within .repo-link {
+		color: var(--text-primary);
+	}
+
+	.app-card:hover .repo-arrow,
+	.app-card:focus-within .repo-arrow,
+	.tool-row:hover .repo-arrow,
+	.tool-row:focus-within .repo-arrow {
+		transform: translate(2px, -2px);
+	}
+
+	.app-card-name {
+		margin: 0 0 12px 0;
+		font-size: 26px;
+		font-weight: 700;
+		line-height: 1.25;
+		color: var(--text-primary);
+	}
+
+	.app-card-summary {
+		margin: 0 0 12px 0;
+		font-size: 14.5px;
+		font-weight: 500;
+		line-height: 1.55;
+		color: var(--text-primary);
+	}
+
+	.app-card-detail {
+		margin: 0 0 26px 0;
+		font-size: 13.5px;
+		line-height: 1.78;
+		color: var(--text-secondary);
+	}
+
+	.app-card-foot {
+		margin-top: auto;
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 12px;
+	}
+
+	.project-stack {
+		font-size: 11.5px;
+		color: var(--text-muted);
+	}
+
+	.note-link {
+		position: relative;
+		z-index: 2;
+		font-size: 12px;
+		color: var(--text-primary);
+		text-decoration: underline;
+		text-decoration-color: var(--border-strong);
+		text-underline-offset: 4px;
+		white-space: nowrap;
+		transition: text-decoration-color 0.15s ease;
+	}
+
+	.note-link:hover {
+		text-decoration-color: var(--text-primary);
+	}
+
+	.tool-list {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+
+	.tool-row {
+		position: relative;
+		cursor: pointer;
+		display: grid;
+		grid-template-columns: 58px minmax(0, 1fr) auto;
+		gap: 18px;
+		align-items: start;
+		margin: 0 -16px;
+		padding: 22px 16px;
+		border-radius: var(--radius-md);
+		transition: background-color 0.18s ease;
+	}
+
+	.tool-row:hover,
+	.tool-row:focus-within {
+		background-color: var(--surface);
+	}
+
+	.tool-index-col {
+		display: inline-flex;
+		align-items: center;
+		gap: 10px;
+		padding-top: 4px;
+		font-size: 12px;
+		color: var(--text-muted);
+		transition: color 0.18s ease;
+	}
+
+	.tool-title-line {
+		display: flex;
+		align-items: baseline;
+		flex-wrap: wrap;
+		gap: 12px;
+		margin-bottom: 6px;
+	}
+
+	.tool-name {
+		margin: 0;
+		font-size: 18px;
+		font-weight: 700;
+		color: var(--text-primary);
+	}
+
+	.tool-stack {
+		font-size: 11.5px;
+		color: var(--text-muted);
+	}
+
+	.tool-summary {
+		margin: 0 0 6px 0;
+		font-size: 14px;
+		color: var(--text-primary);
+	}
+
+	.tool-detail {
+		margin: 0;
+		font-size: 13.5px;
+		line-height: 1.72;
+		color: var(--text-secondary);
+	}
+
+	.tool-links-col {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		gap: 6px;
+		padding-top: 4px;
+	}
+
+	@media (max-width: 760px) {
+		.app-cards-grid {
+			grid-template-columns: 1fr;
+		}
+
+		.tool-row {
+			grid-template-columns: 1fr;
+			gap: 10px;
+		}
+
+		.tool-links-col {
+			flex-direction: row;
+			justify-content: space-between;
+			align-items: center;
+		}
+	}
+
+	@media (max-width: 640px) {
+		.projects-wrap {
+			padding-top: 34px;
+		}
+	}
+</style>

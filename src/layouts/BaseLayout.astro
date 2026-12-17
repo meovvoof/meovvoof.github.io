@@ -1,0 +1,177 @@
+---
+import BaseHead from '../components/BaseHead.astro';
+import Footer from '../components/Footer.astro';
+import Header from '../components/Header.astro';
+import SearchModal from '../components/SearchModal.astro';
+import ShortcutsModal from '../components/ShortcutsModal.astro';
+import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
+
+interface Props {
+	title: string;
+	description?: string;
+	crumb?: string;
+	activeNav?: 'posts' | 'projects' | 'photos';
+	narrowFooter?: boolean;
+	articleTitle?: string;
+	footerNote?: string;
+}
+
+const {
+	title,
+	description = SITE_DESCRIPTION,
+	crumb,
+	activeNav,
+	narrowFooter = false,
+	articleTitle,
+	footerNote,
+} = Astro.props;
+
+const fullTitle = title === SITE_TITLE ? SITE_TITLE : `${title} · ${SITE_TITLE}`;
+---
+
+<!doctype html>
+<html lang="zh-CN">
+	<head>
+		<BaseHead title={fullTitle} description={description} />
+	</head>
+	<body id="top">
+		<Header crumb={crumb} activeNav={activeNav} articleTitle={articleTitle} />
+		<main>
+			<slot />
+		</main>
+		<Footer narrow={narrowFooter} note={footerNote} />
+		<SearchModal />
+		<ShortcutsModal />
+
+		<script>
+			import { navigate } from 'astro:transitions/client';
+
+			function toggleTheme() {
+				const isDark = document.documentElement.dataset.theme === 'dark';
+				const next = isDark ? 'light' : 'dark';
+				document.documentElement.dataset.theme = next;
+				try {
+					localStorage.setItem('theme', next);
+				} catch {}
+			}
+			window.__toggleBlogTheme = toggleTheme;
+
+			function updateHeaderScroll() {
+				document.documentElement.dataset.scrolled = window.scrollY > 12 ? 'true' : 'false';
+			}
+
+			let pendingG = false;
+			let gTimer: ReturnType<typeof setTimeout> | null = null;
+
+			function handleGlobalKeydown(e: KeyboardEvent) {
+				if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+					e.preventDefault();
+					if (window.__blogShortcuts?.isOpen()) {
+						window.__blogShortcuts.close();
+					}
+					if (window.__blogSearch) {
+						if (window.__blogSearch.isOpen()) {
+							window.__blogSearch.close();
+						} else {
+							window.__blogSearch.open();
+						}
+					}
+					return;
+				}
+
+				const target = e.target as HTMLElement | null;
+				if (
+					target &&
+					(target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+				) {
+					return;
+				}
+
+				if (e.key === 'Escape') {
+					if (window.__blogSearch?.isOpen()) {
+						window.__blogSearch.close();
+						return;
+					}
+					if (window.__blogShortcuts?.isOpen()) {
+						window.__blogShortcuts.close();
+						return;
+					}
+					if (document.documentElement.classList.contains('zen-mode')) {
+						document.documentElement.classList.remove('zen-mode');
+						return;
+					}
+				}
+
+				if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+				const key = e.key.toLowerCase();
+
+				if (pendingG) {
+					pendingG = false;
+					if (gTimer) clearTimeout(gTimer);
+					if (key === 'g') {
+						e.preventDefault();
+						window.scrollTo({ top: 0, behavior: 'smooth' });
+						return;
+					}
+					const routes: Record<string, string> = {
+						h: '/',
+						p: '/posts',
+						r: '/projects',
+						a: '/photos',
+						n: '/now',
+					};
+					if (routes[key]) {
+						e.preventDefault();
+						navigate(routes[key]);
+					}
+					return;
+				}
+
+				if (key === 'g') {
+					pendingG = true;
+					gTimer = setTimeout(() => {
+						pendingG = false;
+					}, 900);
+					return;
+				}
+
+				if (e.key === '/') {
+					e.preventDefault();
+					if (window.__blogShortcuts?.isOpen()) {
+						window.__blogShortcuts.close();
+					}
+					window.__blogSearch?.open();
+					return;
+				}
+
+				if (key === 'd' || key === 't') {
+					e.preventDefault();
+					toggleTheme();
+				} else if (e.key === '?') {
+					e.preventDefault();
+					if (window.__blogShortcuts) {
+						if (window.__blogShortcuts.isOpen()) {
+							window.__blogShortcuts.close();
+						} else {
+							window.__blogShortcuts.open();
+						}
+					}
+				}
+			}
+
+			if (!window.__blogLayoutBound) {
+				window.__blogLayoutBound = true;
+				window.addEventListener('scroll', updateHeaderScroll, { passive: true });
+				document.addEventListener('keydown', handleGlobalKeydown);
+			}
+
+			document.addEventListener('astro:page-load', () => {
+				updateHeaderScroll();
+				document.querySelectorAll('[data-toggle-theme]').forEach((btn) => {
+					btn.addEventListener('click', toggleTheme);
+				});
+			});
+		</script>
+	</body>
+</html>

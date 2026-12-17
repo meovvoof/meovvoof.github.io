@@ -1,0 +1,234 @@
+---
+import { NOW_DATA } from '../consts';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getBuildInfo } from '../utils/buildInfo';
+
+const { gitSha, buildDate } = getBuildInfo();
+---
+
+<BaseLayout
+	title="近况"
+	description={NOW_DATA.subtitle}
+	crumb="/now"
+	narrowFooter={true}
+	footerNote="记录近期的关注重点、常用工具链与这座静态博客的构建方式。"
+>
+	<div class="container-narrow now-wrap">
+		<div class="now-head">
+			<h1 class="page-title serif">近况</h1>
+			<span class="page-stats mono">updated {NOW_DATA.updated}</span>
+		</div>
+		<p class="page-subtitle">{NOW_DATA.subtitle}</p>
+
+		<section class="now-section" aria-labelledby="now-sec-01">
+			<h2 id="now-sec-01" class="now-sec-title">
+				<span class="sec-idx mono">01</span>
+				<span>现在</span>
+			</h2>
+
+			<ul class="now-dash-list">
+				{NOW_DATA.nowItems.map((item) => <li>{item}</li>)}
+			</ul>
+		</section>
+
+		<section class="now-section" aria-labelledby="now-sec-02">
+			<h2 id="now-sec-02" class="now-sec-title">
+				<span class="sec-idx mono">02</span>
+				<span>工具</span>
+			</h2>
+
+			{
+				NOW_DATA.toolGroups.map((group) => (
+					<div class="tool-group-block">
+						<div class="tool-group-label">{group.groupTitle}</div>
+						<dl class="def-grid">
+							{group.items.map((item) => (
+								<div class="def-row">
+									<dt>{item.label}</dt>
+									<dd>{item.detail}</dd>
+								</div>
+							))}
+						</dl>
+					</div>
+				))
+			}
+		</section>
+
+		<section class="now-section" aria-labelledby="now-sec-03">
+			<h2 id="now-sec-03" class="now-sec-title">
+				<span class="sec-idx mono">03</span>
+				<span>关于本站</span>
+			</h2>
+
+			<dl class="def-grid">
+				{
+					NOW_DATA.aboutSiteRows.map((row) => (
+						<div class="def-row">
+							<dt>{row.label}</dt>
+							<dd>{row.value}</dd>
+						</div>
+					))
+				}
+				<div class="def-row">
+					<dt>版本</dt>
+					<dd class="mono version-val">rev. {gitSha} · {buildDate}</dd>
+				</div>
+			</dl>
+		</section>
+	</div>
+</BaseLayout>
+
+<style>
+	.now-wrap {
+		padding-top: 64px;
+		padding-bottom: 24px;
+	}
+
+	.now-head {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 16px;
+	}
+
+	.page-title {
+		margin: 0;
+		font-size: 34px;
+		font-weight: 400;
+		line-height: 1.2;
+		color: var(--text-primary);
+		letter-spacing: -0.02em;
+	}
+
+	.page-stats {
+		font-size: 12px;
+		color: var(--text-muted);
+	}
+
+	.page-subtitle {
+		margin: 12px 0 48px;
+		font-size: 14.5px;
+		color: var(--text-secondary);
+	}
+
+	.now-section {
+		margin-bottom: 56px;
+	}
+
+	.now-section:last-child {
+		margin-bottom: 12px;
+	}
+
+	.now-sec-title {
+		display: flex;
+		align-items: baseline;
+		gap: 10px;
+		margin: 0 0 20px 0;
+		font-size: 13.5px;
+		font-weight: 500;
+		color: var(--text-primary);
+	}
+
+	.sec-idx {
+		font-size: 11.5px;
+		color: var(--text-muted);
+	}
+
+	.now-dash-list {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 15px;
+	}
+
+	.now-dash-list li {
+		position: relative;
+		padding-left: 24px;
+		font-size: 15px;
+		line-height: 1.85;
+		color: var(--text-body);
+	}
+
+	.now-dash-list li::before {
+		content: '';
+		position: absolute;
+		left: 0;
+		top: 0.88em;
+		width: 8px;
+		height: 1px;
+		background-color: var(--text-muted);
+	}
+
+	.tool-group-block {
+		margin-bottom: 34px;
+	}
+
+	.tool-group-block:last-child {
+		margin-bottom: 0;
+	}
+
+	.tool-group-label {
+		font-size: 12.5px;
+		color: var(--text-muted);
+		margin-bottom: 6px;
+	}
+
+	.def-grid {
+		margin: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+
+	.now-section > .def-grid {
+		margin-top: -8px;
+	}
+
+	.def-row {
+		display: grid;
+		grid-template-columns: 185px minmax(0, 1fr);
+		gap: 22px;
+		align-items: baseline;
+		margin: 0 -14px;
+		padding: 10px 14px;
+		border-radius: var(--radius-md);
+		transition: background-color 0.18s ease;
+	}
+
+	.def-row:hover {
+		background-color: var(--surface);
+	}
+
+	.def-row dt {
+		font-size: 14.5px;
+		font-weight: 500;
+		color: var(--text-primary);
+	}
+
+	.def-row dd {
+		margin: 0;
+		font-size: 14.5px;
+		line-height: 1.8;
+		color: var(--text-secondary);
+	}
+
+	.version-val {
+		font-size: 12.5px;
+		color: var(--text-muted);
+	}
+
+	@media (max-width: 640px) {
+		.now-wrap {
+			padding-top: 34px;
+		}
+
+		.def-row {
+			grid-template-columns: 1fr;
+			gap: 4px;
+			margin: 0 -10px;
+			padding: 8px 10px;
+		}
+	}
+</style>

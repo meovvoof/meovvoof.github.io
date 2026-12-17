@@ -1,10 +1,13 @@
 import type { ImageMetadata } from 'astro';
-import photo01 from '../assets/photos/photo-01.jpg';
-import photo02 from '../assets/photos/photo-02.jpg';
-import photo03 from '../assets/photos/photo-03.jpg';
-import photo04 from '../assets/photos/photo-04.jpg';
-import photo05 from '../assets/photos/photo-05.jpg';
-import photo06 from '../assets/photos/photo-06.jpg';
+import cat001 from '../assets/photos/cat-001.jpg';
+import cat002 from '../assets/photos/cat-002.jpg';
+import cat003 from '../assets/photos/cat-003.jpg';
+import cat004 from '../assets/photos/cat-004.jpg';
+import cat005 from '../assets/photos/cat-005.jpg';
+import cat006 from '../assets/photos/cat-006.jpg';
+import cat007 from '../assets/photos/cat-007.jpg';
+import cat008 from '../assets/photos/cat-008.jpg';
+import cat009 from '../assets/photos/cat-009.jpg';
 
 export interface Photo {
 	id: string;
@@ -18,48 +21,69 @@ export interface Photo {
 // Add your own photos under src/assets/photos/ and register them below.
 export const PHOTOS: Photo[] = [
 	{
-		id: 'twilight-clouds',
-		src: photo01,
-		caption: '湖畔黄昏，云层翻涌',
-		date: '2026.10',
-		location: '湖滨路',
+		id: 'cat-001',
+		src: cat001,
+		caption: '你除了弄自己一身口水还能干什么',
+		date: '2026.09',
+		location: '西安',
 		featured: true,
 	},
 	{
-		id: 'courtyard-branches',
-		src: photo02,
-		caption: '白墙青瓦间的斜枝新绿',
-		date: '2026.10',
-		location: '老街院落',
+		id: 'cat-002',
+		src: cat002,
+		caption: '丑丑的萌萌的...',
+		date: '2024.10',
+		location: '西安',
 		featured: true,
 	},
 	{
-		id: 'misty-ducks',
-		src: photo03,
-		caption: '薄雾湖面上的几只水鸭',
-		date: '2026.06',
-		location: '西湖北里湖',
+		id: 'cat-003',
+		src: cat003,
+		caption: '练习瑜伽中XD',
+		date: '2024.10',
+		location: '西安',
 	},
 	{
-		id: 'amber-sunset',
-		src: photo04,
-		caption: '长堤尽头落进橘色晚霞里',
-		date: '2026.06',
-		location: '栈桥',
+		id: 'cat-004',
+		src: cat004,
+		caption: '脸比地球圆哦',
+		date: '2024.12',
+		location: '西安',
 		featured: true,
 	},
 	{
-		id: 'reed-reflections',
-		src: photo05,
-		caption: '晚风吹散金色的芦苇与波光',
-		date: '2026.03',
-		location: '湿地公园',
+		id: 'cat-005',
+		src: cat005,
+		caption: '鼻子受伤了...破碎感',
+		date: '2025.01',
+		location: '西安',
 	},
 	{
-		id: 'cedar-canopy',
-		src: photo06,
-		caption: '抬头看林间水杉与晨雾',
-		date: '2025.11',
-		location: '森林步道',
+		id: 'cat-006',
+		src: cat006,
+		caption: '单手运球',
+		date: '2025.02',
+		location: '西安',
+	},
+	{
+		id: 'cat-007',
+		src: cat007,
+		caption: '这张也是非常的萌好吧',
+		date: '2026.09',
+		location: '西安',
+	},
+	{
+		id: 'cat-008',
+		src: cat008,
+		caption: '你继续剥柚子吧，我一点也不苦、不累',
+		date: '2026.09',
+		location: '西安',
+	},
+	{
+		id: 'cat-009',
+		src: cat009,
+		caption: '此乃何物啊？是大肥猪吗喵',
+		date: '2026.12',
+		location: '西安',
 	},
 ];
